@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-20b5f109-d09",
   "title": "ARARART",
-  "revision": "8f6420ce-50cb-4c2f-a902-5e7795e5a203",
+  "revision": "f0682692-4f24-4342-8fa1-b29c148127de",
   "trackingTarget": "b8956aaa-2de3-4658-b810-6e0f0a0ca749.mind",
   "maxTrack": 1,
   "markers": [
@@ -940,6 +940,11 @@
                       "clip": "all"
                     }
                   ]
+                },
+                {
+                  "type": "scene",
+                  "sceneId": "3a08b613-73b7-4352-bd8f-7d89494c32e7",
+                  "trigger": "tap"
                 }
               ]
             }
@@ -1009,6 +1014,11 @@
                       "fade": 2
                     }
                   ]
+                },
+                {
+                  "type": "scene",
+                  "sceneId": "3a08b613-73b7-4352-bd8f-7d89494c32e7",
+                  "trigger": "tap"
                 }
               ]
             }
@@ -1318,6 +1328,11 @@
                       "fade": 2
                     }
                   ]
+                },
+                {
+                  "type": "scene",
+                  "sceneId": "6dc0384d-8166-42ac-9626-091e270a032d",
+                  "trigger": "tap"
                 }
               ]
             }
@@ -1386,6 +1401,11 @@
                       "clip": "all"
                     }
                   ]
+                },
+                {
+                  "type": "scene",
+                  "sceneId": "6dc0384d-8166-42ac-9626-091e270a032d",
+                  "trigger": "tap"
                 }
               ]
             }
