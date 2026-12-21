@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "id": "art-19f87291-09c",
+  "title": "ARARART",
+  "revision": "011631d2-2f14-455e-8615-8f84730c4063",
+  "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
+  "maxTrack": 1,
+  "markers": [
+    {
+      "id": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
+      "name": "prinimal_11.jpg",
+      "image": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f.jpg",
+      "aspect": 0.714375,
+      "targetIndex": 0
+    }
+  ],
+  "sounds": [],
+  "initialSceneId": "scene-1",
+  "scenes": [
+    {
+      "id": "scene-1",
+      "name": "シーン1",
+      "autoNextSeconds": 0,
+      "nextSceneId": null,
+      "markerLost": "continue",
+      "objects": [
+        {
+          "scaleLinked": true,
+          "tapEnabled": true,
+          "shadow": true,
+          "id": "a3e8c9bf-5bd2-42af-8175-25bd9aa676a7",
+          "kind": "video",
+          "src": "34d0d723-6ec9-420f-b1c7-4e943dbcd147.webm",
+          "name": "prinimal_11.webm",
+          "markerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
+          "autoplay": true,
+          "interaction": {
+            "action": "none",
+            "clip": "all",
+            "loop": false,
+            "effect": "none",
+            "duration": 1,
+            "soundId": null,
+            "volume": 1,
+            "nextSceneId": null,
+            "delay": 1,
+            "startTrigger": "scene",
+            "sequence": {
+              "enabled": true,
+              "retrigger": "restart",
+              "finish": "keep",
+              "actions": [
+                {
+                  "type": "mediaPlay",
+                  "start": "restart",
+                  "loop": true,
+                  "wait": false,
+                  "clip": "all",
+                  "trigger": "scene"
+                }
+              ]
+            }
+          },
+          "position": [
+            0,
+            0,
+            0.9940747439213851
+          ],
+          "rotation": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            2,
+            2,
+            2
+          ],
+          "fallback": {
+            "src": "864cee60-6d59-4e94-8e18-174e61a369b1.mp4",
+            "packedAlpha": true
+          },
+          "loop": true,
+          "displayMode": "front",
+          "doubleSided": true
+        }
+      ]
+    }
+  ],
+  "experienceMode": "space",
+  "editorMarkerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f"
+}
