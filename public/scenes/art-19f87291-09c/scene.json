@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-19f87291-09c",
   "title": "ARARART",
-  "revision": "011631d2-2f14-455e-8615-8f84730c4063",
+  "revision": "07895593-c77d-404d-8f26-8a5976e191b6",
   "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
   "maxTrack": 1,
   "markers": [
@@ -88,5 +88,6 @@
     }
   ],
   "experienceMode": "space",
-  "editorMarkerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f"
+  "editorMarkerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
+  "spaceScale": 2
 }
