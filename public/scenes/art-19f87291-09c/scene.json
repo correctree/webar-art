@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-19f87291-09c",
   "title": "ARARART",
-  "revision": "36e211d0-44c1-4f4a-a91d-e467b2e76abc",
+  "revision": "c5a490a7-97d7-4b7b-9231-529bf6dcd4d7",
   "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
   "maxTrack": 1,
   "markers": [
@@ -28,10 +28,10 @@
           "scaleLinked": true,
           "tapEnabled": true,
           "shadow": true,
-          "id": "185fbb47-7a4c-4304-a3c0-b8a18cdcaee1",
+          "id": "d83685a1-734f-4705-83b3-ee2190fca3ea",
           "kind": "glb",
-          "src": "963c8c5b-7464-43b0-b2ae-f00101ac4510.glb",
-          "name": "glass-metamorphosis.glb",
+          "src": "f51b1ddc-aec2-442f-b011-b53af5ae13e2.glb",
+          "name": "GLASS_METAMORPHOSIS_AR_GLASS_TEST.glb",
           "markerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
           "autoplay": true,
           "interaction": {
@@ -64,7 +64,7 @@
           "position": [
             0,
             0,
-            0.16862158918368186
+            0.1620982523141641
           ],
           "rotation": [
             90,
