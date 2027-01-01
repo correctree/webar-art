@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-19f87291-09c",
   "title": "ARARART",
-  "revision": "b974dd59-dc7e-4891-b2db-0294c51a26be",
+  "revision": "76daf114-eb64-49b6-9821-c5843a79d604",
   "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
   "maxTrack": 1,
   "markers": [
@@ -128,6 +128,43 @@
             0.5,
             0.5,
             0.5
+          ]
+        },
+        {
+          "scaleLinked": true,
+          "tapEnabled": true,
+          "shadow": true,
+          "id": "3535f57b-6197-4f5f-8647-7ce41f0be1da",
+          "kind": "glb",
+          "src": "464e0ca7-5679-479b-8c5b-84fd7cafd5f2.glb",
+          "name": "glass-studio-ar-glass.glb",
+          "markerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
+          "autoplay": true,
+          "interaction": {
+            "action": "none",
+            "clip": "all",
+            "loop": false,
+            "effect": "none",
+            "duration": 1,
+            "soundId": null,
+            "volume": 1,
+            "nextSceneId": null,
+            "delay": 1
+          },
+          "position": [
+            0.34589196223601815,
+            0,
+            0.18294438590896683
+          ],
+          "rotation": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.37,
+            0.37,
+            0.37
           ]
         }
       ]
