@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-19f87291-09c",
   "title": "ARARART",
-  "revision": "29cb556d-7694-49fb-9f60-7ad1650ae234",
+  "revision": "36e211d0-44c1-4f4a-a91d-e467b2e76abc",
   "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
   "maxTrack": 1,
   "markers": [
@@ -28,10 +28,10 @@
           "scaleLinked": true,
           "tapEnabled": true,
           "shadow": true,
-          "id": "a3e8c9bf-5bd2-42af-8175-25bd9aa676a7",
-          "kind": "video",
-          "src": "34d0d723-6ec9-420f-b1c7-4e943dbcd147.webm",
-          "name": "prinimal_11.webm",
+          "id": "185fbb47-7a4c-4304-a3c0-b8a18cdcaee1",
+          "kind": "glb",
+          "src": "963c8c5b-7464-43b0-b2ae-f00101ac4510.glb",
+          "name": "glass-metamorphosis.glb",
           "markerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
           "autoplay": true,
           "interaction": {
@@ -64,7 +64,7 @@
           "position": [
             0,
             0,
-            0.9940747439213851
+            0.16862158918368186
           ],
           "rotation": [
             90,
@@ -72,17 +72,10 @@
             0
           ],
           "scale": [
-            2,
-            2,
-            2
-          ],
-          "fallback": {
-            "src": "864cee60-6d59-4e94-8e18-174e61a369b1.mp4",
-            "packedAlpha": true
-          },
-          "loop": true,
-          "displayMode": "front",
-          "doubleSided": true
+            0.5,
+            0.5,
+            0.5
+          ]
         }
       ]
     }
