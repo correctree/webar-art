@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-19f87291-09c",
   "title": "ARARART",
-  "revision": "5148807d-84ee-46ea-b90b-b91ccb6f03c8",
+  "revision": "b974dd59-dc7e-4891-b2db-0294c51a26be",
   "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
   "maxTrack": 1,
   "markers": [
@@ -65,6 +65,59 @@
             0,
             0,
             0.1620982523141641
+          ],
+          "rotation": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "scaleLinked": true,
+          "tapEnabled": true,
+          "shadow": true,
+          "id": "606a689c-a3bb-46d4-bfc6-945b23ddd984",
+          "kind": "glb",
+          "src": "34588062-eefa-484f-a664-15efcd920357.glb",
+          "name": "GLASS_PRECISION_CUT_AR_TEST.glb",
+          "markerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
+          "autoplay": true,
+          "interaction": {
+            "action": "none",
+            "clip": "all",
+            "loop": false,
+            "effect": "none",
+            "duration": 1,
+            "soundId": null,
+            "volume": 1,
+            "nextSceneId": null,
+            "delay": 1,
+            "startTrigger": "scene",
+            "sequence": {
+              "enabled": true,
+              "retrigger": "restart",
+              "finish": "keep",
+              "actions": [
+                {
+                  "type": "mediaPlay",
+                  "start": "restart",
+                  "loop": true,
+                  "wait": false,
+                  "clip": "all",
+                  "trigger": "scene"
+                }
+              ]
+            }
+          },
+          "position": [
+            -0.2550088415616451,
+            0,
+            0.16745587102994805
           ],
           "rotation": [
             90,
