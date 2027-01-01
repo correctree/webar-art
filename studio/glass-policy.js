@@ -1,0 +1,75 @@
+// ARARART 0.17.2 — glass-specific opt-in and screen-space camera mapping.
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const number=(value,fallback)=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?fallback:Number(value);
+export function glassSettings(search=''){
+ const p=new URLSearchParams(search);
+ return {enabled:p.get('glass')!=='off',refraction:clamp(number(p.get('glassRefraction'),1),0,2),reflection:clamp(number(p.get('glassReflection'),1.45),0,3)};
+}
+export function glassKind(material){
+ if(!material||(!material.isMeshStandardMaterial&&!material.isMeshPhysicalMaterial))return null;
+ if(Number(material.metalness)>.5)return null;
+ if(/^AR GLASS\s*\//i.test(material.name||''))return 'ar';
+ return material.isMeshPhysicalMaterial&&Number(material.transmission)>.05?'physical':null;
+}
+// CSS rects are screen-space; return x/y offset and scale in bottom-up texture coordinates.
+// Negative horizontal scale supports different video/canvas mirror states.
+export function cameraUV(canvas,video,videoWidth,videoHeight,fit='fill',canvasMirror=false,videoMirror=false){
+ if(![canvas.width,canvas.height,video.width,video.height,videoWidth,videoHeight].every(x=>Number.isFinite(x)&&x>0))return null;
+ let width=video.width,height=video.height;
+ if(fit==='cover'||fit==='contain'){
+  const scale=fit==='cover'?Math.max(width/videoWidth,height/videoHeight):Math.min(width/videoWidth,height/videoHeight);
+  width=videoWidth*scale;height=videoHeight*scale;
+ }
+ const left=video.left+(video.width-width)/2,top=video.top+(video.height-height)/2;
+ const x0=canvasMirror?canvas.left+canvas.width:canvas.left;
+ const x1=canvasMirror?canvas.left:canvas.left+canvas.width;
+ const x=(x0-left)/width,dx=(x1-x0)/width;
+ return [videoMirror?1-x:x,(top+height-canvas.top-canvas.height)/height,videoMirror?-dx:dx,canvas.height/height];
+}
+export function glassParameters(material,kind,playback){
+ const transmission=kind==='physical'?clamp(number(material.transmission,.95),0,1):1;
+ const opacity=kind==='physical'&&playback?clamp(1-transmission*.78,.16,1):clamp(number(material.opacity,.28),.01,1);
+ return {opacity,ior:clamp(number(material.ior,1.5),1,2.33),roughness:clamp(number(material.roughness,.08),0,1)};
+}
+export const GLASS_DECLARATIONS=`
+uniform sampler2D artGlassCamera;
+uniform vec2 artGlassResolution;
+uniform vec4 artGlassUV;
+uniform float artGlassVideoActive;
+uniform float artGlassRefraction;
+uniform float artGlassReflection;
+uniform float artGlassBaseAlpha;
+uniform float artGlassIOR;
+`;
+export const GLASS_FRAGMENT=`
+ // Normal and view direction are evaluated after the native morph/skinning pipeline.
+ vec3 agNormal=normalize(normal);
+ vec3 agView=normalize(vViewPosition);
+ float agCos=clamp(abs(dot(agNormal,agView)),0.0,1.0);
+ float agF0=pow((artGlassIOR-1.0)/(artGlassIOR+1.0),2.0);
+ float agFresnel=agF0+(1.0-agF0)*pow(1.0-agCos,4.0);
+ float agFade=clamp(diffuseColor.a/max(artGlassBaseAlpha,0.01),0.0,1.0);
+ float agRough=clamp(roughnessFactor,0.0,1.0);
+ vec3 agSpec=(reflectedLight.directSpecular+reflectedLight.indirectSpecular)*artGlassReflection;
+ if(artGlassVideoActive>0.5){
+  vec2 agUV=artGlassUV.xy+gl_FragCoord.xy/max(artGlassResolution,vec2(1.0))*artGlassUV.zw;
+  // Approximate refraction: displace screen-space samples along the animated normal.
+  vec2 agOffset=agNormal.xy*(0.025+0.065*(artGlassIOR-1.0))*artGlassRefraction*(1.0-0.6*agRough);
+  agOffset.x*=artGlassResolution.y/max(artGlassResolution.x,1.0);
+  agOffset*=artGlassUV.zw;
+  vec2 agCoord=clamp(agUV+agOffset,vec2(0.001),vec2(0.999));
+  vec3 agCamera=pow(max(texture2D(artGlassCamera,agCoord).rgb,vec3(0.0)),vec3(2.2));
+  vec3 agTint=mix(vec3(1.0),sqrt(clamp(diffuseColor.rgb,vec3(0.0),vec3(1.0))),clamp(artGlassBaseAlpha*1.4,0.07,0.85));
+  float agMix=clamp(agFresnel*0.74+agRough*0.3+artGlassBaseAlpha*0.2,0.0,0.91);
+  outgoingLight=mix(agCamera*agTint,outgoingLight,agMix)+agSpec*0.78+vec3(0.025)*agFresnel*artGlassReflection;
+  diffuseColor.a=agFade*mix(0.88,0.98,agFresnel);
+ }else{
+  outgoingLight+=agSpec*0.65+vec3(0.04)*agFresnel*artGlassReflection;
+  diffuseColor.a=agFade*clamp(artGlassBaseAlpha+agFresnel*0.5*min(artGlassReflection,1.0),0.0,1.0);
+ }
+`;
+export function patchGlassFragment(source){
+ const anchor='#include <opaque_fragment>';
+ if(!source.includes(anchor))return source; // fail conservatively on a different Three shader
+ return GLASS_DECLARATIONS+source.replace(anchor,GLASS_FRAGMENT+'\n'+anchor);
+}

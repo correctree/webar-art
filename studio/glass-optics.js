@@ -1,0 +1,59 @@
+import * as THREE from 'three';
+import {glassKind,glassSettings,glassParameters,cameraUV,patchGlassFragment} from './glass-policy.js';
+
+// Per MediaScene, so video and uniforms are not shared across unrelated viewers.
+export class GlassOptics{
+ constructor({playback=false,search=''}={}){
+  this.playback=playback;this.settings=glassSettings(search);this.materials=new Set();this.video=null;this.texture=null;this.error=null;
+  this.uniforms={artGlassCamera:{value:null},artGlassResolution:{value:new THREE.Vector2(1,1)},artGlassUV:{value:new THREE.Vector4(0,0,1,1)},artGlassVideoActive:{value:0},artGlassRefraction:{value:this.settings.refraction},artGlassReflection:{value:this.settings.reflection}};
+ }
+ enhance(root){
+  if(!this.settings.enabled)return;
+  root.traverse(obj=>{
+   if(!obj.isMesh)return;
+   for(const material of [].concat(obj.material||[])){
+    const kind=glassKind(material);
+    if(!kind||this.materials.has(material))continue;
+    try{
+     const params=glassParameters(material,kind,this.playback);
+     material.envMap=window.ARARARTChromeFix.glassEnvironment();material.envMapIntensity=this.settings.reflection;
+     this.materials.add(material);material.addEventListener('dispose',()=>this.materials.delete(material));
+     // For editor physical GLB: keep native transmission. AR playback uses the camera path.
+     if(kind==='physical'&&!this.playback){material.needsUpdate=true;continue;}
+     if(kind==='physical'&&this.playback){material.transmission=0;material.opacity=params.opacity;}
+     material.transparent=true;material.depthWrite=false;
+     const prior=material.onBeforeCompile,cache=material.customProgramCacheKey?.bind(material);
+     material.onBeforeCompile=(shader,renderer)=>{
+      prior?.call(material,shader,renderer);
+      Object.assign(shader.uniforms,this.uniforms,{artGlassBaseAlpha:{value:params.opacity},artGlassIOR:{value:params.ior}});
+      shader.fragmentShader=patchGlassFragment(shader.fragmentShader);
+     };
+     material.customProgramCacheKey=()=>String(cache?.()||'')+'|ararart-glass-0172';
+     material.needsUpdate=true;
+    }catch(e){this.error=String(e);console.warn('[ARARART Glass] enhancement skipped',e);}
+   }
+  });
+ }
+ updateCamera(renderer,video,{mirrored=false}={}){
+  this.uniforms.artGlassVideoActive.value=0;
+  if(!this.playback||!this.settings.enabled||!this.materials.size||!video||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
+  try{
+   const canvas=renderer.domElement,v=video.getBoundingClientRect(),c=canvas.getBoundingClientRect();
+   const fit=getComputedStyle(video).objectFit;
+   const uv=cameraUV(c,v,video.videoWidth,video.videoHeight,fit,mirrored,mirrored);
+   if(!uv)return;
+   if(this.video!==video||!this.texture){
+    this.releaseCamera();
+    const texture=new THREE.VideoTexture(video);
+    // Sample raw camera RGB; convert to linear in the material fragment hook.
+    texture.colorSpace=THREE.NoColorSpace;texture.generateMipmaps=false;
+    this.texture=texture;this.video=video;this.uniforms.artGlassCamera.value=texture;
+   }
+   renderer.getDrawingBufferSize(this.uniforms.artGlassResolution.value);
+   this.uniforms.artGlassUV.value.fromArray(uv);
+   this.uniforms.artGlassVideoActive.value=1;
+  }catch(e){this.error=String(e);this.releaseCamera();}
+ }
+ releaseCamera(){this.uniforms.artGlassVideoActive.value=0;this.uniforms.artGlassCamera.value=null;this.texture?.dispose();this.texture=null;this.video=null;}
+ status(){return {enabled:this.settings.enabled,materials:this.materials.size,camera:this.uniforms.artGlassVideoActive.value===1,refraction:this.settings.refraction,reflection:this.settings.reflection,error:this.error};}
+}

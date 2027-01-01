@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {glassKind,glassSettings,glassParameters,cameraUV,patchGlassFragment} from '../studio/glass-policy.js';
+test('glass classification is explicit, chrome/sprites and ordinary alpha ignored',()=>{
+ const standard={isMeshStandardMaterial:true,metalness:0,opacity:.27};
+ assert.equal(glassKind({...standard,name:'AR GLASS / Glass'}),'ar');
+ assert.equal(glassKind({...standard,name:'Glass',isMeshPhysicalMaterial:true,transmission:.96}),'physical');
+ for(const material of [standard,{...standard,name:'AR GLASS / Glass',metalness:1},{isMeshBasicMaterial:true,name:'AR GLASS / Glass'},null])assert.equal(glassKind(material),null);
+});
+test('query options are bounded and opt-out preserves original',()=>{
+ assert.deepEqual(glassSettings(),{enabled:true,refraction:1,reflection:1.45});
+ assert.deepEqual(glassSettings('?glass=off&glassRefraction=99&glassReflection=-2'),{enabled:false,refraction:2,reflection:0});
+ assert.equal(glassSettings('?glassReflection=bad').reflection,1.45);
+ assert.equal(glassSettings('?glassReflection=0').reflection,0);
+});
+test('camera mapping 1:1, crop, mirrored, CSS cover and contain; invalid layout fails closed',()=>{
+ const c={left:0,top:0,width:400,height:600},v={left:-200,top:0,width:800,height:600};
+ assert.deepEqual(cameraUV(c,c,400,600),[0,0,1,1]);
+ assert.deepEqual(cameraUV(c,v,800,600),[.25,0,.5,1]);
+ assert.deepEqual(cameraUV(c,v,800,600,'fill',true,true),[.25,0,.5,1]);
+ assert.deepEqual(cameraUV(c,c,400,600,'fill',true,false),[1,0,-1,1]);
+ assert.deepEqual(cameraUV(c,c,800,600,'cover'),[.25,0,.5,1]);
+ assert.deepEqual(cameraUV(c,{...v,width:0},800,600),null);
+});
+test('physical playback falls back to alpha, editor retains original',()=>{
+ const material={transmission:.96,opacity:1,ior:1.52,roughness:.055};
+ assert(glassParameters(material,'physical',true).opacity<.3);
+ assert.equal(glassParameters(material,'physical',false).opacity,1);
+ assert.equal(glassParameters({opacity:.27},'ar',true).opacity,.27);
+});
+test('shader adds camera and reflection before output; retains native shader and mask hooks',()=>{
+ const fragment='void main(){ vec3 outgoingLight;\n#include <opaque_fragment>\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+ const out=patchGlassFragment(fragment);
+ assert(out.includes('artGlassVideoActive'));assert(out.includes('gl_FragCoord'));assert(out.includes('reflectedLight.indirectSpecular'));assert(out.includes('diffuseColor.a=agFade'));
+ assert(out.indexOf('outgoingLight=mix')<out.indexOf('#include <opaque_fragment>'));
+ assert(out.includes('#include <tonemapping_fragment>'));assert(out.includes('#include <colorspace_fragment>'));
+ assert.equal(patchGlassFragment('void main(){}'),'void main(){}');
+});
+test('integration: loaded GLB passes optics before apply/mixer, stop releases camera, animation remains native',()=>{
+ const media=fs.readFileSync(new URL('../studio/media.js',import.meta.url),'utf8'),player=fs.readFileSync(new URL('../studio/player.js',import.meta.url),'utf8');
+ assert(media.indexOf('this.glass?.enhance(data.scene)')>media.indexOf('this.loader.loadAsync'));
+ assert(media.indexOf('this.glass?.enhance(data.scene)')<media.indexOf('new THREE.AnimationMixer(data.scene)'));
+ assert(player.includes('media?.glass.releaseCamera()'));assert(player.includes('worldMode?null:(mind.video'));
+ assert(player.indexOf('media.glass.updateCamera(mind.renderer')<player.indexOf('mind.renderer.render(mind.scene,mind.camera)'));
+});
+import vm from 'node:vm';
+test('runtime camera lifecycle, animation/material isolation, shader hook chaining',()=>{
+ class V {constructor(...v){this.fromArray(v);}fromArray(v){this.values=[...v];return this;}}
+ class VideoTexture{constructor(video){this.video=video;}dispose(){this.disposed=true;}}
+ const env={shared:true};
+ const context={THREE:{Vector2:V,Vector4:V,VideoTexture,NoColorSpace:''},glassKind,glassSettings,glassParameters,cameraUV,patchGlassFragment,window:{ARARARTChromeFix:{glassEnvironment:()=>env}},getComputedStyle:()=>({objectFit:'cover'}),console};
+ vm.createContext(context);
+ const source=fs.readFileSync(new URL('../studio/glass-optics.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export class GlassOptics','class GlassOptics');
+ vm.runInContext(source+'\nglobalThis.Optics=GlassOptics;',context);
+ const optics=new context.Optics({playback:true});
+ const m={name:'AR GLASS / Glass',isMeshStandardMaterial:true,metalness:0,opacity:.27,roughness:.055,addEventListener(type,fn){this.dispose=fn;},onBeforeCompile(s){s.uniforms.prior={value:1};}};
+ const plain={isMeshStandardMaterial:true,metalness:0,name:'ordinary'},mesh={isMesh:true,material:[m,plain],morphTargetInfluences:[.4,.2]};
+ optics.enhance({traverse(fn){fn(mesh);}});
+ assert.equal(m.envMap,env);assert.equal(m.depthWrite,false);assert.equal(plain.envMap,undefined);assert.deepEqual(mesh.morphTargetInfluences,[.4,.2]);
+ const shader={uniforms:{},fragmentShader:'void main(){\n#include <opaque_fragment>\n}'};
+ m.onBeforeCompile(shader);assert.equal(shader.uniforms.prior.value,1);assert(shader.fragmentShader.includes('artGlassCamera'));
+ const rect={left:0,top:0,width:400,height:600},video={readyState:4,videoWidth:800,videoHeight:600,getBoundingClientRect:()=>rect};
+ const renderer={domElement:{getBoundingClientRect:()=>rect},getDrawingBufferSize:v=>v.fromArray([800,1200])};
+ optics.updateCamera(renderer,video);assert.equal(optics.status().camera,true);const texture=optics.texture;assert.deepEqual(optics.uniforms.artGlassUV.value.values,[.25,0,.5,1]);
+ optics.updateCamera(renderer,video);assert.equal(optics.texture,texture);
+ optics.releaseCamera();assert.equal(texture.disposed,true);assert.equal(optics.status().camera,false);
+ optics.updateCamera(renderer,video);assert.notEqual(optics.texture,texture);assert.equal(optics.status().camera,true);
+ optics.updateCamera(renderer,null);assert.equal(optics.status().camera,false);
+ m.dispose();assert.equal(optics.status().materials,0);
+ const off=new context.Optics({playback:true,search:'?glass=off'});const untouched={name:'AR GLASS / Test',isMeshStandardMaterial:true,opacity:.5};off.enhance({traverse(fn){fn({isMesh:true,material:untouched});}});assert.equal(untouched.envMap,undefined);
+});

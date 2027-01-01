@@ -53,6 +53,8 @@ function getEnvironment(name) {
   envCache.set(name,texture);
   return texture;
 }
+// Shared fixed studio lighting for glass; chrome presets remain independent.
+const glassReflectionEnvironment=()=>getEnvironment('studio');
 function isChrome(mat, objectName=''){
   if(!mat || (!mat.isMeshStandardMaterial && !mat.isMeshPhysicalMaterial))return false;
   const label=`${mat.name||''} ${objectName}`.toLowerCase();
@@ -117,6 +119,7 @@ window.ARARARTChromeFix=Object.freeze({
   status:()=>({...state,errors:[...state.errors],profile:profileName,intensity,activeMaterials:enhanced.size}),
   configure:configureReflection,
   setIntensity:applyIntensity,
-  profiles:Object.keys(profiles)
+  profiles:Object.keys(profiles),
+  glassEnvironment:glassReflectionEnvironment
 });
 console.info('[ARARART Chrome]',VERSION,'profile:',profileName,'intensity:',intensity);

@@ -1,3 +1,4 @@
+import {GlassOptics} from './glass-optics.js';
 // Chrome reflection enhancement: preload before MediaScene/GLTFLoader usage.
 import {configureReflection} from './chrome-reflection-fix.js';
 import {installReflectionUI,syncReflectionUI} from './reflection-ui.js';
@@ -39,7 +40,7 @@ const orbit=new OrbitControls(camera,renderer.domElement);setupMarkerOrbit(camer
 const gizmo=new TransformControls(camera,renderer.domElement);gizmo.setSpace('world');world.add(gizmo);gizmo.addEventListener('dragging-changed',e=>orbit.enabled=!e.value);
 world.add(new THREE.HemisphereLight(0xffffff,0x4f6870,2));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(2,3,4);world.add(light);
 const grid=new THREE.GridHelper(4,16,0x577a79,0x344d52);grid.rotation.x=Math.PI/2;grid.position.z=-.015;world.add(grid);
-const media=new MediaScene(name=>{if(!urls.has(name))throw new Error('素材がありません: '+name);return urls.get(name);},new URL('./',location.href));world.add(media.root);media.onPlaybackError=e=>status(e.message);
+const media=new MediaScene(name=>{if(!urls.has(name))throw new Error('素材がありません: '+name);return urls.get(name);},new URL('./',location.href),new GlassOptics());world.add(media.root);window.ARARARTGlass={status:()=>media.glass.status()};media.onPlaybackError=e=>status(e.message);
 let editingMask=false;
 let maskHelperType='box';const maskFrame=new THREE.Group(),maskLines=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0x72e9ed,depthTest:false,transparent:true,opacity:.9}));maskFrame.add(maskLines);maskLines.renderOrder=20;maskFrame.visible=false;world.add(maskFrame);
 const clock=new THREE.Clock();renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);if(previewing)behavior?.update(dt);media.maskAnimationEnabled=previewing;media.update(dt);media.faceCamera(camera);media.updateMasks(project,camera);if(shadowPlane)media.maskReceiver(shadowPlane,scene.objects.find(o=>placementKey(project,o)===markerId)?.id);maskFrame.visible=!!selected?.boxMask?.enabled&&!previewing;renderer.render(world,camera);});

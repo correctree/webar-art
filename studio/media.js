@@ -10,8 +10,8 @@ import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {patchPackedAlphaDepth} from './shadow-rig.js';
 import {spriteFrame,spriteSpec} from './schema.js';
 export class MediaScene {
-  constructor(resolveURL, baseURL = new URL('../', import.meta.url)) {
-    this.resolveURL=resolveURL; this.root=new THREE.Group();this.items=new Map();this.time=0;this.playing=true;
+  constructor(resolveURL, baseURL = new URL('../', import.meta.url), glass=null) {
+    this.glass=glass;this.resolveURL=resolveURL; this.root=new THREE.Group();this.items=new Map();this.time=0;this.playing=true;
     this.loader=new GLTFLoader();this.draco=new DRACOLoader();
     this.draco.setDecoderPath(new URL('vendor/three/draco/',baseURL).href);this.loader.setDRACOLoader(this.draco);
   }
@@ -21,6 +21,7 @@ export class MediaScene {
     try {
       if(spec.kind==='glb') {
         const data=await this.loader.loadAsync(this.resolveURL(spec.src));
+        this.glass?.enhance(data.scene);
         const box=new THREE.Box3().setFromObject(data.scene);const size=box.getSize(new THREE.Vector3());const longest=Math.max(size.x,size.y,size.z);
         if(!Number.isFinite(longest)||longest<=0)throw new Error('GLBに形状がありません。');
         const center=box.getCenter(new THREE.Vector3());data.scene.position.sub(center);data.scene.scale.setScalar(1/longest);
