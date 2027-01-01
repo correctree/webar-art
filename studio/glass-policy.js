@@ -1,9 +1,9 @@
-// ARARART 0.17.4 — glass-specific opt-in and screen-space camera mapping.
+// ARARART 0.17.5 — glass-specific opt-in and screen-space camera mapping.
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const number=(value,fallback)=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?fallback:Number(value);
 export function glassSettings(search=''){
  const p=new URLSearchParams(search);
- return {enabled:p.get('glass')!=='off',refraction:clamp(number(p.get('glassRefraction'),1.8),0,3),facet:clamp(number(p.get('glassFacet'),1.7),0,3),reflection:clamp(number(p.get('glassReflection'),1.45),0,3),gloss:clamp(number(p.get('glassGloss'),1.9),0,3)};
+ return {enabled:p.get('glass')!=='off',refraction:clamp(number(p.get('glassRefraction'),1.8),0,3),facet:clamp(number(p.get('glassFacet'),1.7),0,3),reflection:clamp(number(p.get('glassReflection'),1.45),0,3),gloss:clamp(number(p.get('glassGloss'),1.9),0,3),surface:p.get('glassSurface')!=='legacy'};
 }
 export function glassKind(material){
  if(!material||(!material.isMeshStandardMaterial&&!material.isMeshPhysicalMaterial))return null;
@@ -30,6 +30,12 @@ export function glassParameters(material,kind,playback){
  const transmission=kind==='physical'?clamp(number(material.transmission,.95),0,1):1;
  const opacity=kind==='physical'&&playback?clamp(1-transmission*.78,.16,1):clamp(number(material.opacity,.28),.01,1);
  return {opacity,ior:clamp(number(material.ior,1.5),1,2.33),roughness:clamp(number(material.roughness,.08),0,1)};
+}
+// Camera refraction already includes the real background and is almost opaque.
+// Write depth only for fully visible, ordinary depth-tested glass in this mode.
+// The older alpha-only/fade/explicit overlay paths retain no depth write.
+export function glassSurfaceDepth({camera,enabled,opacity,baseOpacity,depthTest}){
+ return !!(camera&&enabled&&depthTest!==false&&Number.isFinite(opacity)&&baseOpacity>0&&opacity>=baseOpacity*.995);
 }
 export const GLASS_DECLARATIONS=`
 uniform sampler2D artGlassCamera;

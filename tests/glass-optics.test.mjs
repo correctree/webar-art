@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {glassKind,glassSettings,glassParameters,cameraUV,patchGlassFragment,glassStrength} from '../studio/glass-policy.js';
+import {glassKind,glassSettings,glassParameters,cameraUV,patchGlassFragment,glassStrength,glassSurfaceDepth} from '../studio/glass-policy.js';
 test('glass classification is explicit, chrome/sprites and ordinary alpha ignored',()=>{
  const standard={isMeshStandardMaterial:true,metalness:0,opacity:.27};
  assert.equal(glassKind({...standard,name:'AR GLASS / Glass'}),'ar');
@@ -9,8 +9,8 @@ test('glass classification is explicit, chrome/sprites and ordinary alpha ignore
  for(const material of [standard,{...standard,name:'AR GLASS / Glass',metalness:1},{isMeshBasicMaterial:true,name:'AR GLASS / Glass'},null])assert.equal(glassKind(material),null);
 });
 test('query options are bounded and opt-out preserves original',()=>{
- assert.deepEqual(glassSettings(),{enabled:true,refraction:1.8,facet:1.7,reflection:1.45,gloss:1.9});
- assert.deepEqual(glassSettings('?glass=off&glassRefraction=99&glassReflection=-2'),{enabled:false,refraction:3,facet:1.7,reflection:0,gloss:1.9});
+ assert.deepEqual(glassSettings(),{enabled:true,refraction:1.8,facet:1.7,reflection:1.45,gloss:1.9,surface:true});
+ assert.deepEqual(glassSettings('?glass=off&glassRefraction=99&glassReflection=-2'),{enabled:false,refraction:3,facet:1.7,reflection:0,gloss:1.9,surface:true});
  assert.equal(glassSettings('?glassReflection=bad').reflection,1.45);
  assert.equal(glassSettings('?glassReflection=0').reflection,0);
  assert.equal(glassSettings('?glassGloss=0').gloss,0);assert.equal(glassSettings('?glassGloss=99').gloss,3);assert.equal(glassSettings('?glassGloss=bad').gloss,1.9);
@@ -52,7 +52,7 @@ test('runtime camera lifecycle, animation/material isolation, shader hook chaini
  const env={shared:true};
  const nodes=[];
  const document={body:{append(v){nodes.push(v);}},createElement(){return {readyState:4,videoWidth:800,videoHeight:600,style:{},setAttribute(){},play(){return Promise.resolve();},pause(){this.paused=true;},remove(){this.removed=true;}};}};
- const context={document,THREE:{Vector2:V,Vector4:V,VideoTexture,NoColorSpace:''},glassKind,glassSettings,glassParameters,cameraUV,patchGlassFragment,glassStrength,window:{ARARARTChromeFix:{glassEnvironment:()=>env}},getComputedStyle:()=>({objectFit:'cover'}),console};
+ const context={document,THREE:{Vector2:V,Vector4:V,VideoTexture,NoColorSpace:''},glassKind,glassSettings,glassParameters,cameraUV,patchGlassFragment,glassStrength,glassSurfaceDepth,window:{ARARARTChromeFix:{glassEnvironment:()=>env}},getComputedStyle:()=>({objectFit:'cover'}),console};
  vm.createContext(context);
  const source=fs.readFileSync(new URL('../studio/glass-optics.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export class GlassOptics','class GlassOptics');
  vm.runInContext(source+'\nglobalThis.Optics=GlassOptics;',context);
@@ -65,16 +65,22 @@ test('runtime camera lifecycle, animation/material isolation, shader hook chaini
  m.onBeforeCompile(shader);assert.equal(shader.uniforms.prior.value,1);assert(shader.fragmentShader.includes('artGlassCamera'));
  const rect={left:0,top:0,width:400,height:600},video={readyState:4,videoWidth:800,videoHeight:600,getBoundingClientRect:()=>rect};
  const renderer={domElement:{getBoundingClientRect:()=>rect},getDrawingBufferSize:v=>v.fromArray([800,1200])};
- optics.updateCamera(renderer,video);assert.equal(optics.status().camera,true);const texture=optics.texture;assert.deepEqual(optics.uniforms.artGlassUV.value.values,[.25,0,.5,1]);
+ optics.updateCamera(renderer,video);assert.equal(optics.status().camera,true);
+ assert.equal(m.depthWrite,true);assert.equal(optics.status().surfaceMaterials,1);assert.equal(plain.depthWrite,undefined);
+ optics.setSurface(false);assert.equal(m.depthWrite,false);optics.setSurface(true);assert.equal(m.depthWrite,true);
+ m.opacity=.1;optics.updateCamera(renderer,video);assert.equal(m.depthWrite,false);
+ m.opacity=.27;m.depthTest=false;optics.updateCamera(renderer,video);assert.equal(m.depthWrite,false);
+ m.depthTest=true;optics.updateCamera(renderer,video);assert.equal(m.depthWrite,true);
+ const texture=optics.texture;assert.deepEqual(optics.uniforms.artGlassUV.value.values,[.25,0,.5,1]);
  optics.updateCamera(renderer,video);assert.equal(optics.texture,texture);
- optics.releaseCamera();assert.equal(texture.disposed,true);assert.equal(optics.status().camera,false);
+ optics.releaseCamera();assert.equal(texture.disposed,true);assert.equal(optics.status().camera,false);assert.equal(m.depthWrite,false);
  optics.updateCamera(renderer,video);assert.notEqual(optics.texture,texture);assert.equal(optics.status().camera,true);
- optics.updateCamera(renderer,null);assert.equal(optics.status().camera,false);
+ optics.updateCamera(renderer,null);assert.equal(optics.status().camera,false);assert.equal(m.depthWrite,false);
  optics.setStrength('refraction',2.8);optics.setStrength('facet',2.5);
  assert.equal(optics.uniforms.artGlassRefraction.value,2.8);assert.equal(optics.uniforms.artGlassFacet.value,2.5);
  optics.setStrength('gloss',0);assert.equal(shader.uniforms.artGlassGloss.value,0);optics.setStrength('gloss',2.9);assert.equal(optics.status().gloss,2.9);assert.equal(shader.uniforms.artGlassGloss.value,2.9);assert.equal(optics.status().refraction,2.8);assert.equal(optics.status().facet,2.5);
  const engineVideo={readyState:4,videoWidth:800,videoHeight:600};
- optics.updateSpaceCamera(renderer,{video:engineVideo});assert.equal(optics.status().camera,true);assert.equal(optics.status().cameraMode,'space');assert.equal(optics.texture.video,engineVideo);
+ optics.updateSpaceCamera(renderer,{video:engineVideo});assert.equal(optics.status().camera,true);assert.equal(optics.status().cameraMode,'space');assert.equal(optics.texture.video,engineVideo);assert.equal(m.depthWrite,true);optics.updateSpaceCamera(renderer,{});assert.equal(m.depthWrite,false);optics.updateSpaceCamera(renderer,{video:engineVideo});assert.equal(m.depthWrite,true);
  assert.deepEqual(optics.uniforms.artGlassUV.value.values,[.25,0,.5,1]);assert.equal(nodes.length,0);
  let stopped=0;const stream={getTracks:()=>[{stop(){stopped++;}}]};
  optics.updateSpaceCamera(renderer,{stream});assert.equal(nodes.length,1);assert.equal(optics.status().camera,true);assert.equal(optics.ownedVideo.srcObject,stream);
@@ -90,7 +96,7 @@ test('glass controls and XR engine video bridge',()=>{
  const html=fs.readFileSync(new URL('../ar.html',import.meta.url),'utf8');
  assert(adapter.includes('onAttach: guard(({stream,video})'));
  assert(adapter.includes('this.video = video || this.video'));
- assert(html.includes('id="glass-refraction"'));assert(html.includes('id="glass-facet"'));assert(html.includes('PLAYER 0.17.4'));
+ assert(html.includes('id="glass-refraction"'));assert(html.includes('id="glass-facet"'));assert(html.includes('PLAYER 0.17.5'));
  assert.equal(glassStrength('facet',9,1),3);assert.equal(glassStrength('refraction',-1,1),0);assert.equal(glassStrength('facet','bad',1.7),1.7);
 });
 
@@ -107,4 +113,18 @@ test('facet gloss is independent and composited after refraction; panels follow 
  const player=fs.readFileSync(new URL('../studio/player.js',import.meta.url),'utf8');
  assert(html.includes('id="glass-gloss" min="0" max="300" step="10" value="190"'));
  assert(player.includes("['gloss','glass-gloss']"));
+});
+
+test('camera surface depth preserves near wall, not rear wall; legacy/fade/overlay unchanged',()=>{
+ const eligible={camera:true,enabled:true,opacity:.27,baseOpacity:.27,depthTest:true};
+ assert.equal(glassSurfaceDepth(eligible),true);
+ for(const variant of [{camera:false},{enabled:false},{opacity:.15},{opacity:0},{depthTest:false}])assert.equal(glassSurfaceDepth({...eligible,...variant}),false);
+ assert.equal(glassSettings('?glassSurface=legacy').surface,false);
+ // Simulate depth test/write for front-facing polygons submitted in GLB index order.
+ // Near outer surface is submitted before the far inner surface; no write lets the latter cover the former.
+ function render(write){let depth=1,result=null;for(const hit of [{z:.2,name:'outer groove'},{z:.8,name:'inner smooth'}]){if(hit.z>depth)continue;result=hit.name;if(write)depth=hit.z;}return result;}
+ assert.equal(render(glassSurfaceDepth(eligible)),'outer groove');
+ assert.equal(render(glassSurfaceDepth({...eligible,enabled:false})),'inner smooth');
+ const html=fs.readFileSync(new URL('../ar.html',import.meta.url),'utf8');
+ assert(html.includes('id="glass-surface" checked'));assert(html.includes('id="glass-surface-status"'));
 });
