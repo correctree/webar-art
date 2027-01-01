@@ -1,9 +1,9 @@
-// ARARART 0.17.3 — glass-specific opt-in and screen-space camera mapping.
+// ARARART 0.17.4 — glass-specific opt-in and screen-space camera mapping.
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const number=(value,fallback)=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?fallback:Number(value);
 export function glassSettings(search=''){
  const p=new URLSearchParams(search);
- return {enabled:p.get('glass')!=='off',refraction:clamp(number(p.get('glassRefraction'),1.8),0,3),facet:clamp(number(p.get('glassFacet'),1.7),0,3),reflection:clamp(number(p.get('glassReflection'),1.45),0,3)};
+ return {enabled:p.get('glass')!=='off',refraction:clamp(number(p.get('glassRefraction'),1.8),0,3),facet:clamp(number(p.get('glassFacet'),1.7),0,3),reflection:clamp(number(p.get('glassReflection'),1.45),0,3),gloss:clamp(number(p.get('glassGloss'),1.9),0,3)};
 }
 export function glassKind(material){
  if(!material||(!material.isMeshStandardMaterial&&!material.isMeshPhysicalMaterial))return null;
@@ -39,12 +39,32 @@ uniform float artGlassVideoActive;
 uniform float artGlassRefraction;
 uniform float artGlassFacet;
 uniform float artGlassReflection;
+uniform float artGlassGloss;
 uniform float artGlassBaseAlpha;
 uniform float artGlassIOR;
+// Directional studio-light reflections, not a capture of the real environment.
+// Angular rectangles emulate softboxes and thin strip lights at a fixed world orientation.
+float agPanel(vec3 ray,vec3 direction,vec2 extent,float softness){
+ vec3 axis=normalize(direction);
+ vec3 right=normalize(cross(vec3(0.0,1.0,0.0),axis));
+ vec3 up=cross(axis,right);
+ float facing=dot(ray,axis);
+ vec2 uv=abs(vec2(dot(ray,right),dot(ray,up)))/max(facing,0.001);
+ float d=max(uv.x/extent.x,uv.y/extent.y);
+ return step(0.001,facing)*(1.0-smoothstep(1.0-softness,1.0+softness,d));
+}
+float agPanels(vec3 ray,float rough){
+ float blur=0.09+rough*0.72;
+ float key=agPanel(ray,vec3(0.50,0.65,0.57),vec2(0.30,0.70),blur);
+ float fill=agPanel(ray,vec3(-0.72,0.30,0.47),vec2(0.17,0.85),blur);
+ float rim=agPanel(ray,vec3(0.28,0.42,-0.87),vec2(0.25,0.82),blur);
+ float strip=agPanel(ray,vec3(-0.36,0.72,-0.45),vec2(0.70,0.13),blur);
+ return max(max(key,0.84*fill),max(0.92*rim,0.80*strip));
+}
 `;
 // Sliders update shared uniforms; they do not require shader recompilation.
 export function glassStrength(name,value,current){
- if(name!=='refraction'&&name!=='facet')return current;
+ if(name!=='refraction'&&name!=='facet'&&name!=='gloss')return current;
  return clamp(number(value,current),0,3);
 }
 export const GLASS_FRAGMENT=`
@@ -57,6 +77,10 @@ export const GLASS_FRAGMENT=`
  float agFade=clamp(diffuseColor.a/max(artGlassBaseAlpha,0.01),0.0,1.0);
  float agRough=clamp(roughnessFactor,0.0,1.0);
  vec3 agSpec=(reflectedLight.directSpecular+reflectedLight.indirectSpecular)*artGlassReflection;
+ // The geometric normal is evaluated outside the camera branch and tracks the morphed shape.
+ vec3 agFaceRaw=cross(dFdx(vViewPosition),dFdy(vViewPosition));
+ vec3 agFace=length(agFaceRaw)>0.000001?normalize(agFaceRaw):agNormal;
+ if(dot(agFace,agNormal)<0.0)agFace=-agFace;
  if(artGlassVideoActive>0.5){
   vec2 agUV=artGlassUV.xy+gl_FragCoord.xy/max(artGlassResolution,vec2(1.0))*artGlassUV.zw;
   // Snell-inspired screen-space bend plus an independent geometric facet term.
@@ -64,9 +88,6 @@ export const GLASS_FRAGMENT=`
   // actual morphed triangles even when a software exporter smooths vertex normals.
   vec3 agIncident=-agView;
   vec3 agRay=refract(agIncident,agNormal,1.0/max(1.0,artGlassIOR));
-  vec3 agFaceRaw=cross(dFdx(vViewPosition),dFdy(vViewPosition));
-  vec3 agFace=length(agFaceRaw)>0.000001?normalize(agFaceRaw):agNormal;
-  if(dot(agFace,agNormal)<0.0)agFace=-agFace;
   vec3 agFaceRay=refract(agIncident,agFace,1.0/max(1.0,artGlassIOR));
   vec2 agBaseSlope=agIncident.xy/max(0.35,-agIncident.z);
   vec2 agBend=agRay.xy/max(0.35,-agRay.z)-agBaseSlope;
@@ -88,6 +109,23 @@ export const GLASS_FRAGMENT=`
  }else{
   outgoingLight+=agSpec*0.65+vec3(0.04)*agFresnel*artGlassReflection;
   diffuseColor.a=agFade*clamp(artGlassBaseAlpha+agFresnel*0.5*min(artGlassReflection,1.0),0.0,1.0);
+ }
+ // Add separate facet reflections AFTER the camera/refraction composite.
+ // Three's view matrix contains world-to-view rotation; row-vector multiplication
+ // with w=0 applies the inverse rotation without camera translation.
+ if(artGlassGloss>0.0){
+  vec3 agSmoothWorld=normalize((vec4(reflect(-agView,agNormal),0.0)*viewMatrix).xyz);
+  vec3 agFacetWorld=normalize((vec4(reflect(-agView,agFace),0.0)*viewMatrix).xyz);
+  float agSmoothLight=agPanels(agSmoothWorld,agRough);
+  float agFacetLight=agPanels(agFacetWorld,agRough);
+  float agCut=smoothstep(0.025,0.18,length(agFace-agNormal));
+  float agPanelLight=mix(agSmoothLight,agFacetLight,0.20+0.80*agCut);
+  float agFaceCos=clamp(abs(dot(agFace,agView)),0.0,1.0);
+  float agFaceFresnel=agF0+(1.0-agF0)*pow(1.0-agFaceCos,4.0);
+  float agGlossMask=clamp(agPanelLight*(0.20+0.58*max(agFresnel,agFaceFresnel))*artGlassGloss*(1.0-0.82*agRough),0.0,0.83);
+  // Screen-space refraction stays identical, including when the new slider is zero.
+  // White, high-luminance panels remain visible over bright and dark video.
+  outgoingLight=mix(outgoingLight,vec3(1.55,1.62,1.70),agGlossMask);
  }
 `;
 export function patchGlassFragment(source){

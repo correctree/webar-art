@@ -9,10 +9,11 @@ test('glass classification is explicit, chrome/sprites and ordinary alpha ignore
  for(const material of [standard,{...standard,name:'AR GLASS / Glass',metalness:1},{isMeshBasicMaterial:true,name:'AR GLASS / Glass'},null])assert.equal(glassKind(material),null);
 });
 test('query options are bounded and opt-out preserves original',()=>{
- assert.deepEqual(glassSettings(),{enabled:true,refraction:1.8,facet:1.7,reflection:1.45});
- assert.deepEqual(glassSettings('?glass=off&glassRefraction=99&glassReflection=-2'),{enabled:false,refraction:3,facet:1.7,reflection:0});
+ assert.deepEqual(glassSettings(),{enabled:true,refraction:1.8,facet:1.7,reflection:1.45,gloss:1.9});
+ assert.deepEqual(glassSettings('?glass=off&glassRefraction=99&glassReflection=-2'),{enabled:false,refraction:3,facet:1.7,reflection:0,gloss:1.9});
  assert.equal(glassSettings('?glassReflection=bad').reflection,1.45);
  assert.equal(glassSettings('?glassReflection=0').reflection,0);
+ assert.equal(glassSettings('?glassGloss=0').gloss,0);assert.equal(glassSettings('?glassGloss=99').gloss,3);assert.equal(glassSettings('?glassGloss=bad').gloss,1.9);
 });
 test('camera mapping 1:1, crop, mirrored, CSS cover and contain; invalid layout fails closed',()=>{
  const c={left:0,top:0,width:400,height:600},v={left:-200,top:0,width:800,height:600};
@@ -71,6 +72,7 @@ test('runtime camera lifecycle, animation/material isolation, shader hook chaini
  optics.updateCamera(renderer,null);assert.equal(optics.status().camera,false);
  optics.setStrength('refraction',2.8);optics.setStrength('facet',2.5);
  assert.equal(optics.uniforms.artGlassRefraction.value,2.8);assert.equal(optics.uniforms.artGlassFacet.value,2.5);
+ optics.setStrength('gloss',0);assert.equal(shader.uniforms.artGlassGloss.value,0);optics.setStrength('gloss',2.9);assert.equal(optics.status().gloss,2.9);assert.equal(shader.uniforms.artGlassGloss.value,2.9);assert.equal(optics.status().refraction,2.8);assert.equal(optics.status().facet,2.5);
  const engineVideo={readyState:4,videoWidth:800,videoHeight:600};
  optics.updateSpaceCamera(renderer,{video:engineVideo});assert.equal(optics.status().camera,true);assert.equal(optics.status().cameraMode,'space');assert.equal(optics.texture.video,engineVideo);
  assert.deepEqual(optics.uniforms.artGlassUV.value.values,[.25,0,.5,1]);assert.equal(nodes.length,0);
@@ -88,6 +90,21 @@ test('glass controls and XR engine video bridge',()=>{
  const html=fs.readFileSync(new URL('../ar.html',import.meta.url),'utf8');
  assert(adapter.includes('onAttach: guard(({stream,video})'));
  assert(adapter.includes('this.video = video || this.video'));
- assert(html.includes('id="glass-refraction"'));assert(html.includes('id="glass-facet"'));assert(html.includes('PLAYER 0.17.3'));
+ assert(html.includes('id="glass-refraction"'));assert(html.includes('id="glass-facet"'));assert(html.includes('PLAYER 0.17.4'));
  assert.equal(glassStrength('facet',9,1),3);assert.equal(glassStrength('refraction',-1,1),0);assert.equal(glassStrength('facet','bad',1.7),1.7);
+});
+
+test('facet gloss is independent and composited after refraction; panels follow morphed geometry and world rotation',()=>{
+ const shader=patchGlassFragment('void main(){\n#include <opaque_fragment>\n}');
+ assert(shader.includes('reflect(-agView,agFace)'));
+ assert(shader.includes('reflect(-agView,agNormal)'));
+ assert(shader.includes('*viewMatrix'));
+ assert(shader.includes('agBend*0.17*artGlassRefraction+agDetail*artGlassFacet'));
+ assert(shader.indexOf('if(artGlassGloss>0.0)')>shader.indexOf('diffuseColor.a=agFade*mix'));
+ assert(shader.indexOf('agGlossMask=')<shader.indexOf('#include <opaque_fragment>'));
+ assert.equal(glassStrength('gloss',999,1.9),3);
+ const html=fs.readFileSync(new URL('../ar.html',import.meta.url),'utf8');
+ const player=fs.readFileSync(new URL('../studio/player.js',import.meta.url),'utf8');
+ assert(html.includes('id="glass-gloss" min="0" max="300" step="10" value="190"'));
+ assert(player.includes("['gloss','glass-gloss']"));
 });

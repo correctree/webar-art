@@ -5,7 +5,7 @@ import {glassKind,glassSettings,glassParameters,cameraUV,patchGlassFragment,glas
 export class GlassOptics{
  constructor({playback=false,search=''}={}){
   this.playback=playback;this.settings=glassSettings(search);this.materials=new Set();this.video=null;this.texture=null;this.error=null;this.ownedVideo=null;this.ownedStream=null;this.cameraMode='none';
-  this.uniforms={artGlassCamera:{value:null},artGlassResolution:{value:new THREE.Vector2(1,1)},artGlassUV:{value:new THREE.Vector4(0,0,1,1)},artGlassVideoActive:{value:0},artGlassRefraction:{value:this.settings.refraction},artGlassFacet:{value:this.settings.facet},artGlassReflection:{value:this.settings.reflection}};
+  this.uniforms={artGlassCamera:{value:null},artGlassResolution:{value:new THREE.Vector2(1,1)},artGlassUV:{value:new THREE.Vector4(0,0,1,1)},artGlassVideoActive:{value:0},artGlassRefraction:{value:this.settings.refraction},artGlassFacet:{value:this.settings.facet},artGlassReflection:{value:this.settings.reflection},artGlassGloss:{value:this.settings.gloss}};
  }
  enhance(root){
   if(!this.settings.enabled)return;
@@ -28,7 +28,7 @@ export class GlassOptics{
       Object.assign(shader.uniforms,this.uniforms,{artGlassBaseAlpha:{value:params.opacity},artGlassIOR:{value:params.ior}});
       shader.fragmentShader=patchGlassFragment(shader.fragmentShader);
      };
-     material.customProgramCacheKey=()=>String(cache?.()||'')+'|ararart-glass-0173';
+     material.customProgramCacheKey=()=>String(cache?.()||'')+'|ararart-glass-0174';
      material.needsUpdate=true;
     }catch(e){this.error=String(e);console.warn('[ARARART Glass] enhancement skipped',e);}
    }
@@ -78,9 +78,9 @@ export class GlassOptics{
   }catch(e){this.error=String(e);this.dropOwnedVideo();}
  }
  setStrength(name,value){
-  if(name!=='refraction'&&name!=='facet')return;
+  if(name!=='refraction'&&name!=='facet'&&name!=='gloss')return;
   const next=glassStrength(name,value,this.settings[name]);this.settings[name]=next;
-  this.uniforms[name==='refraction'?'artGlassRefraction':'artGlassFacet'].value=next;
+  this.uniforms[name==='refraction'?'artGlassRefraction':name==='facet'?'artGlassFacet':'artGlassGloss'].value=next;
  }
  dropOwnedVideo(){
   const video=this.ownedVideo;if(!video)return;
@@ -89,5 +89,5 @@ export class GlassOptics{
  }
  releaseTexture(){this.uniforms.artGlassVideoActive.value=0;this.uniforms.artGlassCamera.value=null;this.texture?.dispose();this.texture=null;this.video=null;this.cameraMode='none';}
  releaseCamera(){this.releaseTexture();this.dropOwnedVideo();}
- status(){return {enabled:this.settings.enabled,materials:this.materials.size,camera:this.uniforms.artGlassVideoActive.value===1,cameraMode:this.uniforms.artGlassVideoActive.value===1?this.cameraMode:'none',refraction:this.settings.refraction,facet:this.settings.facet,reflection:this.settings.reflection,error:this.error};}
+ status(){return {enabled:this.settings.enabled,materials:this.materials.size,camera:this.uniforms.artGlassVideoActive.value===1,cameraMode:this.uniforms.artGlassVideoActive.value===1?this.cameraMode:'none',refraction:this.settings.refraction,facet:this.settings.facet,reflection:this.settings.reflection,gloss:this.settings.gloss,error:this.error};}
 }
