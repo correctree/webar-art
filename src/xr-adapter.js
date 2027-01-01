@@ -4,7 +4,7 @@ import {surfaceHit, targetMatches} from './policy.js';
 export class XRAdapter {
   constructor(xr, {canvas, mode, target, name, onScene, onFrame, onRender, onStatus, onImage, onError}) {
     Object.assign(this, {xr, canvas, mode, target, name, onScene, onFrame, onRender, onStatus, onImage, onError});
-    this.running = false; this.stream = null;
+    this.running = false; this.stream = null; this.video = null;
   }
   start() {
     if (this.running) throw new Error('ARはすでに起動しています。');
@@ -27,8 +27,9 @@ export class XRAdapter {
               this.onScene(context); this.onStatus?.('started');
             } catch (error) { this.fail(error); }
           }),
-          onAttach: guard(({stream}) => { this.stream = stream; }),
-          onCameraStatusChange: guard(({status}) => {
+          onAttach: guard(({stream,video}) => { this.stream = stream || this.stream; this.video = video || this.video; }),
+          onCameraStatusChange: guard(({status,stream,video}) => {
+            if(stream)this.stream=stream; if(video)this.video=video;
             if (status === 'failed') this.fail(new Error('カメラを開始できません。Safariのカメラ許可とHTTPSを確認してください。'));
           }),
           onException: guard(error => this.fail(error)),
@@ -59,7 +60,7 @@ export class XRAdapter {
     if (!this.running) return;
     this.running = false;
     try { this.xr.stop(); } finally {
-      this.stream?.getTracks?.().forEach(track => track.stop()); this.stream = null;
+      this.stream?.getTracks?.().forEach(track => track.stop()); this.stream = null; this.video = null;
       this.xr.clearCameraPipelineModules();
     }
   }
