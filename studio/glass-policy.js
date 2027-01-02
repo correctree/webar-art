@@ -1,9 +1,9 @@
-// ARARART 0.17.5 — glass-specific opt-in and screen-space camera mapping.
+// ARARART 0.17.6 — glass-specific opt-in and screen-space camera mapping.
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const number=(value,fallback)=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?fallback:Number(value);
 export function glassSettings(search=''){
  const p=new URLSearchParams(search);
- return {enabled:p.get('glass')!=='off',refraction:clamp(number(p.get('glassRefraction'),1.8),0,3),facet:clamp(number(p.get('glassFacet'),1.7),0,3),reflection:clamp(number(p.get('glassReflection'),1.45),0,3),gloss:clamp(number(p.get('glassGloss'),1.9),0,3),surface:p.get('glassSurface')!=='legacy'};
+ return {enabled:p.get('glass')!=='off',refraction:clamp(number(p.get('glassRefraction'),1.8),0,3),facet:clamp(number(p.get('glassFacet'),1.7),0,3),reflection:clamp(number(p.get('glassReflection'),1.45),0,3),gloss:clamp(number(p.get('glassGloss'),1.9),0,3),surface:p.get('glassSurface')!=='legacy',rear:p.get('glassRear')!=='off',rearStrength:clamp(number(p.get('glassRearStrength'),.75),0,1),color:clamp(number(p.get('glassColor'),1),0,3)};
 }
 export function glassKind(material){
  if(!material||(!material.isMeshStandardMaterial&&!material.isMeshPhysicalMaterial))return null;
@@ -48,6 +48,18 @@ uniform float artGlassReflection;
 uniform float artGlassGloss;
 uniform float artGlassBaseAlpha;
 uniform float artGlassIOR;
+uniform float artGlassColor;
+uniform sampler2D artGlassRear;
+uniform float artGlassRearActive;
+uniform float artGlassRearEligible;
+uniform float artGlassRearStrength;
+uniform float artGlassPass;
+uniform vec2 artGlassRearResolution;
+// Linear RGB transmission, based on vertex color * material/texture color.
+// The exponent approximates absorption, not measured spectral glass data.
+vec3 agTransmission(vec3 rgb,float strength){
+ return pow(clamp(rgb,vec3(0.012),vec3(1.0)),vec3(0.70*strength));
+}
 // Directional studio-light reflections, not a capture of the real environment.
 // Angular rectangles emulate softboxes and thin strip lights at a fixed world orientation.
 float agPanel(vec3 ray,vec3 direction,vec2 extent,float softness){
@@ -70,8 +82,8 @@ float agPanels(vec3 ray,float rough){
 `;
 // Sliders update shared uniforms; they do not require shader recompilation.
 export function glassStrength(name,value,current){
- if(name!=='refraction'&&name!=='facet'&&name!=='gloss')return current;
- return clamp(number(value,current),0,3);
+ if(name!=='refraction'&&name!=='facet'&&name!=='gloss'&&name!=='color'&&name!=='rearStrength')return current;
+ return clamp(number(value,current),0,name==='rearStrength'?1:3);
 }
 export const GLASS_FRAGMENT=`
  // Normal and view direction are evaluated after the native morph/skinning pipeline.
@@ -88,7 +100,7 @@ export const GLASS_FRAGMENT=`
  vec3 agFace=length(agFaceRaw)>0.000001?normalize(agFaceRaw):agNormal;
  if(dot(agFace,agNormal)<0.0)agFace=-agFace;
  if(artGlassVideoActive>0.5){
-  vec2 agUV=artGlassUV.xy+gl_FragCoord.xy/max(artGlassResolution,vec2(1.0))*artGlassUV.zw;
+  vec2 agUV=artGlassUV.xy+gl_FragCoord.xy/max(mix(artGlassResolution,artGlassRearResolution,artGlassPass),vec2(1.0))*artGlassUV.zw;
   // Snell-inspired screen-space bend plus an independent geometric facet term.
   // The fragment normal includes morph-target normals; derivative normal follows
   // actual morphed triangles even when a software exporter smooths vertex normals.
@@ -106,12 +118,24 @@ export const GLASS_FRAGMENT=`
   agOffset*=artGlassUV.zw;
   vec2 agCoord=clamp(agUV+agOffset,vec2(0.001),vec2(0.999));
   vec3 agCamera=pow(max(texture2D(artGlassCamera,agCoord).rgb,vec3(0.0)),vec3(2.2));
-  vec3 agTint=mix(vec3(1.0),sqrt(clamp(diffuseColor.rgb,vec3(0.0),vec3(1.0))),clamp(artGlassBaseAlpha*0.8,0.04,0.65));
+  vec3 agTint=agTransmission(diffuseColor.rgb,artGlassColor);
+  // Rear RT contains the farthest back-facing cut surface in linear RGB.
+  // Compose it only on the full-visibility, depth-priority front path.
+  if(artGlassPass<0.5&&artGlassRearActive>0.5&&artGlassRearEligible>0.5&&agFade>0.995){
+   vec2 agScreen=gl_FragCoord.xy/max(artGlassResolution,vec2(1.0));
+   // Use a short screen-space bend to avoid losing the rear facets near rims.
+   vec2 agRearUV=agScreen+agOffset/max(abs(artGlassUV.zw),vec2(0.001))*sign(artGlassUV.zw)*0.23;
+   vec4 agRearSample=texture2D(artGlassRear,clamp(agRearUV,vec2(0.001),vec2(0.999)));
+   vec4 agRearDirect=texture2D(artGlassRear,clamp(agScreen,vec2(0.001),vec2(0.999)));
+   // Fallback to same pixel at silhouette; premultiplied edge is normalized.
+   if(agRearSample.a<0.5||any(lessThan(agRearUV,vec2(0.0)))||any(greaterThan(agRearUV,vec2(1.0))))agRearSample=agRearDirect;
+   agCamera=mix(agCamera,agRearSample.rgb/max(agRearSample.a,0.01),artGlassRearStrength*smoothstep(0.15,0.95,agRearSample.a));
+  }
   float agMix=clamp(agFresnel*0.65+agRough*0.22+artGlassBaseAlpha*0.12,0.0,0.87);
   outgoingLight=mix(agCamera*agTint,outgoingLight,agMix)+agSpec*0.65+vec3(0.025)*agFresnel*artGlassReflection;
   // Camera pixels are already incorporated. Near-opaque compositing avoids an
   // unwarped duplicate of the real backdrop showing through the refracted image.
-  diffuseColor.a=agFade*mix(0.985,1.0,agFresnel);
+  diffuseColor.a=artGlassPass>0.5?1.0:agFade*mix(0.985,1.0,agFresnel);
  }else{
   outgoingLight+=agSpec*0.65+vec3(0.04)*agFresnel*artGlassReflection;
   diffuseColor.a=agFade*clamp(artGlassBaseAlpha+agFresnel*0.5*min(artGlassReflection,1.0),0.0,1.0);
@@ -131,11 +155,27 @@ export const GLASS_FRAGMENT=`
   float agGlossMask=clamp(agPanelLight*(0.20+0.58*max(agFresnel,agFaceFresnel))*artGlassGloss*(1.0-0.82*agRough),0.0,0.83);
   // Screen-space refraction stays identical, including when the new slider is zero.
   // White, high-luminance panels remain visible over bright and dark video.
-  outgoingLight=mix(outgoingLight,vec3(1.55,1.62,1.70),agGlossMask);
+  outgoingLight=mix(outgoingLight,vec3(1.55,1.62,1.70),agGlossMask*(artGlassPass>0.5?0.72:1.0));
  }
 `;
 export function patchGlassFragment(source){
  const anchor='#include <opaque_fragment>';
  if(!source.includes(anchor))return source; // fail conservatively on a different Three shader
  return GLASS_DECLARATIONS+source.replace(anchor,GLASS_FRAGMENT+'\n'+anchor);
+}
+
+// Reverse only projected depth in the rear pass. Conventional LESS depth now
+// selects the furthest back-facing triangle at each pixel (outer rear wall).
+// No renderer depth-clear state manipulation is required.
+export function patchRearVertex(source){
+ const anchor='#include <project_vertex>';
+ if(!source.includes(anchor))return source;
+ return 'uniform float artGlassPass;\n'+source.replace(anchor,anchor+'\nif(artGlassPass>0.5)gl_Position.z=-gl_Position.z;');
+}
+export function rearPassSize(w,h){
+ const scale=Math.min(0.75,960/Math.max(w,h,1));
+ return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))];
+}
+export function glassTransmission(rgb,strength){
+ return rgb.map(v=>Math.pow(clamp(v,.012,1),.70*clamp(strength,0,3)));
 }
