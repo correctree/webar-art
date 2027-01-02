@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-19f87291-09c",
   "title": "ARARART",
-  "revision": "8be0d514-e8e8-4fc5-a863-2167e2d9e128",
+  "revision": "b5329779-b47e-4f35-8f54-698925971d1e",
   "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
   "maxTrack": 1,
   "markers": [
@@ -77,7 +77,61 @@
             0.5,
             0.5
           ],
-          "doubleSided": true
+          "doubleSided": true,
+          "visible": false
+        },
+        {
+          "scaleLinked": true,
+          "tapEnabled": true,
+          "shadow": true,
+          "id": "fb2600a6-484c-4596-b90c-a194ff060b2b",
+          "kind": "glb",
+          "src": "76ad6373-8018-4f4b-bc15-56f65d2a8044.glb",
+          "name": "glass-metamorphosis-ar-glass.glb",
+          "markerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
+          "autoplay": true,
+          "interaction": {
+            "action": "none",
+            "clip": "all",
+            "loop": false,
+            "effect": "none",
+            "duration": 1,
+            "soundId": null,
+            "volume": 1,
+            "nextSceneId": null,
+            "delay": 1,
+            "startTrigger": "scene",
+            "sequence": {
+              "enabled": true,
+              "retrigger": "restart",
+              "finish": "keep",
+              "actions": [
+                {
+                  "type": "mediaPlay",
+                  "start": "restart",
+                  "loop": true,
+                  "wait": false,
+                  "clip": "all",
+                  "trigger": "scene"
+                }
+              ]
+            }
+          },
+          "position": [
+            0,
+            0,
+            0.12598784094442894
+          ],
+          "rotation": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
         }
       ]
     }
