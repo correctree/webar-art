@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-19f87291-09c",
   "title": "ARARART",
-  "revision": "d2dccc2d-b557-49c5-a54f-5516d6d8d201",
+  "revision": "f7995396-6899-42ce-aa1e-6cf248f47c4c",
   "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
   "maxTrack": 1,
   "markers": [
@@ -63,7 +63,7 @@
             }
           },
           "position": [
-            0,
+            0.32235885062354264,
             0,
             0.24988845384269914
           ],
@@ -78,7 +78,7 @@
             0.5
           ],
           "doubleSided": true,
-          "visible": false
+          "visible": true
         },
         {
           "scaleLinked": true,
