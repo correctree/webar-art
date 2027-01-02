@@ -2,7 +2,7 @@
   "version": 2,
   "id": "art-19f87291-09c",
   "title": "ARARART",
-  "revision": "f7995396-6899-42ce-aa1e-6cf248f47c4c",
+  "revision": "1b904374-c4b2-46b4-84a4-3c68f0719f5b",
   "trackingTarget": "f417c5d9-ba2c-4fa3-ab59-95394beff690.mind",
   "maxTrack": 1,
   "markers": [
@@ -132,11 +132,50 @@
             0.5,
             0.5
           ]
+        },
+        {
+          "scaleLinked": true,
+          "tapEnabled": true,
+          "shadow": true,
+          "id": "92143921-1e05-40ed-8bc1-eb09a1201d2b",
+          "kind": "glb",
+          "src": "bfb6c347-13fd-4539-91b8-ea2537bdf505.glb",
+          "name": "glass-studio-ar-glass.glb",
+          "markerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
+          "autoplay": true,
+          "interaction": {
+            "action": "none",
+            "clip": "all",
+            "loop": false,
+            "effect": "none",
+            "duration": 1,
+            "soundId": null,
+            "volume": 1,
+            "nextSceneId": null,
+            "delay": 1
+          },
+          "position": [
+            -0.275600828224304,
+            0,
+            0.18069641885612542
+          ],
+          "rotation": [
+            90,
+            0,
+            0
+          ],
+          "scale": [
+            0.36,
+            0.36,
+            0.36
+          ],
+          "doubleSided": false
         }
       ]
     }
   ],
   "experienceMode": "space",
   "editorMarkerId": "4a26c0a0-a1b3-4b7e-ad37-183aa52f581f",
-  "spaceScale": 2
+  "spaceScale": 2,
+  "shadowDirection": "back"
 }
